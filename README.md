@@ -68,17 +68,22 @@ Xcode, signing, and Rust/Cargo/Swift downloads run outside Nix's sandbox.
 
 ## Automated updates
 
-GitHub Actions checks for stable releases and refreshes nixpkgs every Monday
-at 11:23 UTC (also runnable manually). It builds and smoke-tests the Linux CLI
-before opening an update PR, then enables squash auto-merge. Every PR also runs
-the independent `Linux build` check, including upstream CLI tests.
+GitHub Actions checks for new stable releases daily at 10:00 AM EST (15:00 UTC;
+also runnable manually) and only updates when upstream publishes a new release.
+When a new release is found, it updates `flake.nix` and `flake.lock`, builds and
+smoke-tests the Linux CLI, opens an update PR, and enables squash auto-merge.
+Every PR also runs the independent `Linux build` check, including upstream CLI
+tests.
 
-The updater uses the built-in `GITHUB_TOKEN` and explicitly dispatches the PR
-checks, since bot-created PRs do not trigger `pull_request` workflows. No personal
-token or additional secret is needed.
+The updater uses the `RAYFISH_UPDATE_TOKEN` repository secret to open the update
+PR so GitHub automatically triggers the `pull_request` check workflow (PRs
+created with the default `GITHUB_TOKEN` do not trigger `pull_request` runs).
 
 Configure the GitHub repository once:
 
+- Add a `RAYFISH_UPDATE_TOKEN` Actions secret (fine-grained PAT scoped to this
+  repository with **Contents: Read and write** and **Pull requests: Read and
+  write**).
 - Enable **Allow GitHub Actions to create and approve pull requests** in Actions settings.
 - Enable **Allow auto-merge** and **Allow squash merging** in repository settings.
 - Protect the default branch with a rule requiring pull requests and the
