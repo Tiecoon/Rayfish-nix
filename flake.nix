@@ -12,12 +12,21 @@
   outputs = { nixpkgs, rayfish, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
+      version = "0.5.17";
+      mkCleanSource = pkgs: pkgs.runCommand "rayfish-${version}-no-telemetry" {
+        nativeBuildInputs = [ pkgs.python3 ];
+      } ''
+        cp -R ${rayfish} "$out"
+        chmod -R u+w "$out"
+        python3 ${./scripts/strip-telemetry.py} "$out"
+      '';
       iosPkgs = import nixpkgs { system = "aarch64-darwin"; };
+      iosSource = mkCleanSource iosPkgs;
       iosBuild = iosPkgs.writeShellApplication {
         name = "rayfish-ios-build";
         runtimeInputs = with iosPkgs; [ rustup xcodegen python3 coreutils ];
         text = ''
-          export RAYFISH_SOURCE=${rayfish}
+          export RAYFISH_SOURCE=${iosSource}
           export RAYFISH_REV=${rayfish.rev}
           export RUSTUP_TOOLCHAIN=${iosPkgs.rustc.version}
           ${builtins.readFile ./scripts/ios-build.sh}
@@ -32,12 +41,14 @@
       packages = nixpkgs.lib.genAttrs systems (system:
         let
           pkgs = import nixpkgs { inherit system; };
-          version = "0.5.17";
+          cleanSource = mkCleanSource pkgs;
           cli = pkgs.rustPlatform.buildRustPackage {
             pname = "rayfish";
             inherit version;
-            src = rayfish;
+            src = cleanSource;
             cargoHash = "sha256-Q7nAogmwIcN9CAYTGoXk0gQyxoX1iL4jre7ZNCPI5iA=";
+            buildNoDefaultFeatures = true;
+            buildFeatures = [ "desktop" ];
             cargoBuildFlags = [ "--package" "rayfish" "--bin" "ray" ];
             cargoTestFlags = [ "--package" "rayfish" "--bin" "ray" ];
             env.RUSTFLAGS = "-C target-cpu=native";
