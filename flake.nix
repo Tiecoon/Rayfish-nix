@@ -19,6 +19,7 @@
         cp -R ${rayfish} "$out"
         chmod -R u+w "$out"
         python3 ${./scripts/strip-telemetry.py} "$out"
+        python3 ${./scripts/optimize-perf.py} "$out"
       '';
       iosPkgs = import nixpkgs { system = "aarch64-darwin"; };
       iosSource = mkCleanSource iosPkgs;
@@ -51,9 +52,12 @@
             buildFeatures = [ "desktop" ];
             cargoBuildFlags = [ "--package" "rayfish" "--bin" "ray" ];
             cargoTestFlags = [ "--package" "rayfish" "--bin" "ray" ];
-            env.RUSTFLAGS = "-C target-cpu=native";
-            env.NIX_CFLAGS_COMPILE = if pkgs.stdenv.hostPlatform.isAarch64
-              then "-mcpu=native" else "-march=native";
+            env = {
+              RUSTFLAGS = "-C target-cpu=native";
+              NIX_CFLAGS_COMPILE = if pkgs.stdenv.hostPlatform.isAarch64
+                then "-mcpu=native" else "-march=native";
+              CARGO_PROFILE_RELEASE_LTO = "thin";
+            };
             # CPU detection must happen on the machine that will run the binary.
             preferLocalBuild = true;
             allowSubstitutes = false;

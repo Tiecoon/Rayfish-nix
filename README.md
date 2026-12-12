@@ -9,7 +9,8 @@ nix run . -- --help
 ```
 
 Linux builds the CLI/daemon from source in release mode, with Rust
-`target-cpu=native` and C `-march=native` (`-mcpu=native` on ARM). Its browser UI is available through
+`target-cpu=native`, thin LTO, C `-march=native` (`-mcpu=native` on ARM), and
+wire-compatible latency/throughput patches (`scripts/optimize-perf.py`). Its browser UI is available through
 `ray gui`; there is no separate Linux desktop app. Build on the machine that
 will run it: native binaries are not portable between different CPUs. Local
 builds are preferred and binary substitution is disabled for this package.
@@ -61,8 +62,10 @@ IOS_TEAM_ID=YOURTEAMID IOS_DEVICE=YOUR_IPHONE_UDID \
   nix run .#ios-build -- build ../rayfish-ios
 ```
 
-This builds but does not install. The app is at
-`../rayfish-ios/target/ios-device/Build/Products/Debug-iphoneos/Rayfish.app`.
+This builds in `Release` mode by default (override with `IOS_CONFIGURATION=Debug`),
+with thin LTO, `target-cpu=apple-a12`, and the same latency/MTU patches for the Rust core,
+and does not install. The app is at
+`../rayfish-ios/target/ios-device/Build/Products/Release-iphoneos/Rayfish.app`.
 Use Xcode to install it, or `xcrun devicectl device install app --device UDID APP_PATH`.
 Xcode, signing, and Rust/Cargo/Swift downloads run outside Nix's sandbox.
 

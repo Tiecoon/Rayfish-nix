@@ -37,11 +37,22 @@ for path in Path(sys.argv[1]).rglob("*"):
             path.write_text(text.replace("xyz.rayfish.ios", sys.argv[2]))
 
 # Xcode build phases reset PATH; keep Nix's rustup available even from Finder.
+# Also enable thin LTO and Apple A12+ instructions (iOS 17's minimum hardware,
+# adding ARMv8.1 LSE atomics and crypto extensions). Keep panic=unwind for UniFFI.
 script = Path(sys.argv[1]) / "build-rust.sh"
 text = script.read_text()
-text = text.replace('export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"',
-                    'export PATH=' + shlex.quote(sys.argv[3])
-                    + '\nexport RUSTUP_TOOLCHAIN=' + shlex.quote(sys.argv[4]), 1)
+old_path = 'export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"'
+if old_path not in text:
+    raise SystemExit(f"Expected PATH export in {script}")
+text = text.replace(
+    old_path,
+    'export PATH=' + shlex.quote(sys.argv[3])
+    + '\nexport RUSTUP_TOOLCHAIN=' + shlex.quote(sys.argv[4])
+    + '\nexport CARGO_PROFILE_RELEASE_LTO=thin'
+    + '\nexport CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="${CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS:--C target-cpu=apple-a12}"'
+    + '\nexport CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUSTFLAGS="${CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUSTFLAGS:--C target-cpu=apple-a12}"',
+    1,
+)
 script.write_text(text)
 PY
     printf '%s\n' "$RAYFISH_REV" > "$work/.rayfish-nix-revision"
@@ -73,10 +84,11 @@ if [[ "$mode" == open ]]; then
     exit 0
 fi
 
+config=${IOS_CONFIGURATION:-Release}
 xcodebuild -project "$work/ios/Rayfish.xcodeproj" -scheme Rayfish \
-    -configuration Debug -destination "id=$IOS_DEVICE" \
+    -configuration "$config" -destination "id=$IOS_DEVICE" \
     -derivedDataPath "$work/target/ios-device" -allowProvisioningUpdates \
     CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
     RAYFISH_GIT_SHA="$RAYFISH_REV" build
-echo "Built $work/target/ios-device/Build/Products/Debug-iphoneos/Rayfish.app"
+echo "Built $work/target/ios-device/Build/Products/${config}-iphoneos/Rayfish.app"
 echo 'Install and launch using Xcode, or xcrun devicectl device install app.'

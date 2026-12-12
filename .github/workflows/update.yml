@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -17,15 +18,33 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    outputs:
+      succeeded: ${{ steps.outcome.outputs.succeeded }}
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.RAYFISH_UPDATE_TOKEN }}
+          persist-credentials: false
       - name: Check for new Rayfish release
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/update.py --check
+      - name: Verify update token permissions
+        if: steps.check.outputs.update_needed == 'true'
+        env:
+          RAYFISH_UPDATE_TOKEN: ${{ secrets.RAYFISH_UPDATE_TOKEN }}
+        run: |
+          if [ -z "$RAYFISH_UPDATE_TOKEN" ]; then
+            echo "::error::RAYFISH_UPDATE_TOKEN secret is not set. Add a fine-grained PAT scoped to ${{ github.repository }} with Contents (Read and write) and Pull requests (Read and write)."
+            exit 1
+          fi
+          if ! git -c credential.helper= \
+            -c 'credential.helper=!f() { if [ "$1" = get ]; then printf "username=x-access-token\npassword=%s\n" "$RAYFISH_UPDATE_TOKEN"; fi; }; f' \
+            push --dry-run --force origin HEAD:refs/heads/auto-update-rayfish; then
+            echo "::error::RAYFISH_UPDATE_TOKEN cannot push to ${{ github.repository }}. Ensure the PAT is scoped to this repository with Contents (Read and write) and Pull requests (Read and write)."
+            exit 1
+          fi
       - uses: cachix/install-nix-action@v31
         if: steps.check.outputs.update_needed == 'true'
       - name: Refresh release and dependencies
@@ -65,3 +84,79 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
           HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
         run: gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
+      - name: Mark update succeeded
+        id: outcome
+        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
+
+  notify-first-failure:
+    name: Notify on first failure
+    needs: update
+    if: ${{ always() && github.event_name == 'schedule' && needs.update.result != 'cancelled' && needs.update.outputs.succeeded != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Fail only on first consecutive failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import urllib.parse
+
+          repo = os.environ["GH_REPO"]
+          head_branch = os.environ["HEAD_BRANCH"]
+          current_run_id = int(os.environ["GITHUB_RUN_ID"])
+
+          def gh_api(endpoint: str):
+              out = subprocess.check_output(["gh", "api", endpoint], text=True)
+              return json.loads(out)
+
+          query = urllib.parse.urlencode({
+              "branch": head_branch,
+              "status": "completed",
+              "per_page": 20,
+          })
+          runs = gh_api(f"repos/{repo}/actions/workflows/update.yml/runs?{query}")["workflow_runs"]
+          prev_run = next(
+              (
+                  r for r in runs
+                  if r["id"] != current_run_id
+                  and r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure")
+              ),
+              None,
+          )
+
+          if prev_run is None:
+              print("::error::Update Rayfish failed (first failure).")
+              sys.exit(1)
+
+          if prev_run["conclusion"] != "success":
+              print(
+                  f"::warning::Suppressing repeated failure notification; "
+                  f"previous run #{prev_run['run_number']} ({prev_run['html_url']}) already failed."
+              )
+              sys.exit(0)
+
+          jobs = gh_api(f"repos/{repo}/actions/runs/{prev_run['id']}/jobs")["jobs"]
+          prev_suppressed_failure = any(
+              j["name"] == "Notify on first failure" and j.get("conclusion") != "skipped"
+              for j in jobs
+          )
+          if prev_suppressed_failure:
+              print(
+                  f"::warning::Suppressing repeated failure notification; "
+                  f"previous run #{prev_run['run_number']} ({prev_run['html_url']}) also failed."
+              )
+              sys.exit(0)
+
+          print(
+              f"::error::Update Rayfish failed (first failure since run #{prev_run['run_number']})."
+          )
+          sys.exit(1)
+          PY
