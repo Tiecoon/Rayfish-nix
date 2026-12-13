@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     rayfish = {
-      url = "github:rayfish/rayfish/v0.5.17";
+      url = "github:rayfish/rayfish/v0.5.21";
       flake = false;
     };
   };
@@ -12,7 +12,7 @@
   outputs = { nixpkgs, rayfish, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
-      version = "0.5.17";
+      version = "0.5.21";
       mkCleanSource = pkgs: pkgs.runCommand "rayfish-${version}-no-telemetry" {
         nativeBuildInputs = [ pkgs.python3 ];
       } ''
@@ -47,7 +47,7 @@
             pname = "rayfish";
             inherit version;
             src = cleanSource;
-            cargoHash = "sha256-Q7nAogmwIcN9CAYTGoXk0gQyxoX1iL4jre7ZNCPI5iA=";
+            cargoHash = "sha256-Vj1ofUVQCPtBFnEGCdU696ASDv7eZihEuvQdEJ9aMD4=";
             buildNoDefaultFeatures = true;
             buildFeatures = [ "desktop" ];
             cargoBuildFlags = [ "--package" "rayfish" "--bin" "ray" ];
@@ -74,7 +74,7 @@
             inherit version;
             src = pkgs.fetchurl {
               url = "https://github.com/rayfish/rayfish/releases/download/v${version}/Rayfish-${version}-arm64.dmg";
-              hash = "sha256:0dccd532dd9e422fbe21a463247108be78a090b960db472a75b1c0e1280cd37d";
+              hash = "sha256:a3b5b1988c9678f608be4560a9becf987bd8eaad744cf6d3689c28e4a3a91a89";
             };
             nativeBuildInputs = [ pkgs.undmg ];
             sourceRoot = ".";
