@@ -2,11 +2,11 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795371335,
-        "narHash": "sha256-oa2P5WZer1A4wuhatl92JyHHEjrrOdIyuvTuI5LUi9Q=",
+        "lastModified": 1797024251,
+        "narHash": "sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx/83xRaDsR0+qYyc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
         "type": "github"
       },
       "original": {
@@ -19,16 +19,16 @@
     "rayfish": {
       "flake": false,
       "locked": {
-        "lastModified": 1795068264,
-        "narHash": "sha256-s6CnqdfKN70oI7auj4V2pFQCnqm2cW/FpRjvifyrJyM=",
+        "lastModified": 1796546410,
+        "narHash": "sha256-1RjZV8+xTAJQtzdULvx5mD6EwfBgtv/q4beWVVQVfjY=",
         "owner": "rayfish",
         "repo": "rayfish",
-        "rev": "32a59f4f60b4307fd2430d657672703d9245472e",
+        "rev": "26b77034f92bdd7ca3bf34ceb8273a3f155a3c93",
         "type": "github"
       },
       "original": {
         "owner": "rayfish",
-        "ref": "v0.5.17",
+        "ref": "v0.5.21",
         "repo": "rayfish",
         "type": "github"
       }
