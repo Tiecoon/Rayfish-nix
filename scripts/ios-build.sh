@@ -41,13 +41,20 @@ for path in ios_dir.rglob("*"):
         if "xyz.rayfish.ios" in text:
             path.write_text(text.replace("xyz.rayfish.ios", bundle_id))
 
+app_plist = ios_dir / "Support/App-Info.plist"
+with app_plist.open("rb") as f:
+    data = plistlib.load(f)
+# Portrait-only iPhone app: opt out of iPad multitasking to satisfy App Store validation.
+data["UIRequiresFullScreen"] = True
 if compliance_code:
-    app_plist = ios_dir / "Support/App-Info.plist"
-    with app_plist.open("rb") as f:
-        data = plistlib.load(f)
     data["ITSEncryptionExportComplianceCode"] = compliance_code
-    with app_plist.open("wb") as f:
-        plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
+else:
+    # Upstream sets ITSAppUsesNonExemptEncryption=true without a compliance code,
+    # which App Store Connect rejects (409) on upload. Omit it so ASC prompts in UI.
+    data.pop("ITSAppUsesNonExemptEncryption", None)
+    data.pop("ITSEncryptionExportComplianceCode", None)
+with app_plist.open("wb") as f:
+    plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
 
 # Xcode build phases reset PATH; keep Nix's rustup available even from Finder.
 # Also enable thin LTO and Apple A12+ instructions (iOS 17's minimum hardware,

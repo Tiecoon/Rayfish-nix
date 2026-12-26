@@ -72,7 +72,7 @@ Xcode, signing, and Rust/Cargo/Swift downloads run outside Nix's sandbox.
 ## iOS TestFlight CI (GitHub Actions)
 
 `.github/workflows/ios-testflight.yml` builds, signs, and uploads a new
-TestFlight build on `macos-15` on every commit pushed to `main`/`master` (and
+TestFlight build on `macos-26` on every commit pushed to `main`/`master` (and
 via manual dispatch). Push runs skip cleanly until the variables and secrets
 below are configured.
 
