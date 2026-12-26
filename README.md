@@ -69,6 +69,45 @@ and does not install. The app is at
 Use Xcode to install it, or `xcrun devicectl device install app --device UDID APP_PATH`.
 Xcode, signing, and Rust/Cargo/Swift downloads run outside Nix's sandbox.
 
+## iOS TestFlight CI (GitHub Actions)
+
+`.github/workflows/ios-testflight.yml` builds, signs, and uploads a new
+TestFlight build on `macos-15` on every commit pushed to `main`/`master` (and
+via manual dispatch). Push runs skip cleanly until the variables and secrets
+below are configured.
+
+One-time Apple setup:
+
+- **App IDs & App Group**: If you already configured signing in Xcode via
+  `nix run .#ios-build -- open`, Xcode created these for you. Otherwise, in
+  Apple Developer Portal create App Group `group.<your-bundle-id>` and register
+  `<your-bundle-id>`, `<your-bundle-id>.tunnel`, and `<your-bundle-id>.controls`
+  with **Network Extensions (Packet Tunnel)** and **App Groups**.
+- **App Store Connect**: Create the iOS app record for `<your-bundle-id>`, add
+  yourself to an **Internal Testing** group in TestFlight (no App Review;
+  90-day builds), and create an **App Store Connect API Key** (`.p8`, Admin or
+  App Manager role).
+- **Apple Distribution `.p12`**: Export an existing one from Keychain Access, or
+  mint one directly with your `.p8` key:
+  ```sh
+  ASC_API_KEY_ID=KEYID ASC_API_ISSUER_ID=ISSUER_UUID \
+    python3 scripts/asc-profiles.py --key-path AuthKey_KEYID.p8 --create-cert dist.p12
+  ```
+
+Add to GitHub **Actions variables**:
+
+- `IOS_BUNDLE_ID`, `IOS_TEAM_ID`
+- `IOS_EXPORT_COMPLIANCE_CODE` *(optional — injected as `ITSEncryptionExportComplianceCode` in `App-Info.plist`)*
+
+Add to GitHub **Actions secrets**:
+
+- `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_PASSWORD`
+- `ASC_API_KEY_P8_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`
+
+CI syncs the three `IOS_APP_STORE` provisioning profiles automatically via
+`scripts/asc-profiles.py`, archives with `nix run .#ios-build -- archive`, and
+uploads via `xcrun altool --upload-package`.
+
 ## Automated updates
 
 GitHub Actions checks for new stable releases daily at 10:00 AM EST (15:00 UTC;

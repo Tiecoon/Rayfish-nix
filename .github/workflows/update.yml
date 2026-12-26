@@ -79,7 +79,7 @@ jobs:
       - name: Enable auto-merge after required checks
         if: steps.check.outputs.update_needed == 'true' && steps.pr.outputs.pull-request-number != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RAYFISH_UPDATE_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
           HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}

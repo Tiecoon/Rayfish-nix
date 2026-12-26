@@ -29,6 +29,7 @@
         text = ''
           export RAYFISH_SOURCE=${iosSource}
           export RAYFISH_REV=${rayfish.rev}
+          export RAYFISH_VERSION=${version}
           export RUSTUP_TOOLCHAIN=${iosPkgs.rustc.version}
           ${builtins.readFile ./scripts/ios-build.sh}
         '';
