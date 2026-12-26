@@ -47,11 +47,10 @@ with app_plist.open("rb") as f:
 # Portrait-only iPhone app: opt out of iPad multitasking to satisfy App Store validation.
 data["UIRequiresFullScreen"] = True
 if compliance_code:
+    data["ITSAppUsesNonExemptEncryption"] = True
     data["ITSEncryptionExportComplianceCode"] = compliance_code
 else:
-    # Upstream sets ITSAppUsesNonExemptEncryption=true without a compliance code,
-    # which App Store Connect rejects (409) on upload. Omit it so ASC prompts in UI.
-    data.pop("ITSAppUsesNonExemptEncryption", None)
+    data["ITSAppUsesNonExemptEncryption"] = False
     data.pop("ITSEncryptionExportComplianceCode", None)
 with app_plist.open("wb") as f:
     plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
